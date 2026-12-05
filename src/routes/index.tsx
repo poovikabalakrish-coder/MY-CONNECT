@@ -1,23 +1,30 @@
 import { createFileRoute } from "@tanstack/react-router";
-
-// The home route ships no og:image, so serve-time hosting can inject the
-// project's social preview (explicit og:image or latest screenshot).
+import { Workspace } from "@/features/connect/shell";
+import { Dashboard } from "@/features/connect/dashboard";
 export const Route = createFileRoute("/")({
-  component: Index,
+  head: () => ({
+    meta: [
+      { title: "Organization overview | MY CONNECT" },
+      {
+        name: "description",
+        content:
+          "Monitor your organization, branches, employees, leads and calling performance in MY CONNECT.",
+      },
+      { property: "og:title", content: "Organization overview | MY CONNECT" },
+      {
+        property: "og:description",
+        content: "Your organization, people and customer conversations in one connected workspace.",
+      },
+      { property: "og:type", content: "website" },
+      { name: "twitter:card", content: "summary_large_image" },
+    ],
+  }),
+  component: Overview,
 });
-
-// IMPORTANT: Replace this placeholder. See ./README.md for routing conventions.
-function Index() {
+function Overview() {
   return (
-    <div
-      className="flex min-h-screen items-center justify-center"
-      style={{ backgroundColor: "#fcfbf8" }}
-    >
-      <img
-        data-lovable-blank-page-placeholder="REMOVE_THIS"
-        src="https://cdn.gpteng.co/blank-app-v1.svg"
-        alt="Your app will live here!"
-      />
-    </div>
+    <Workspace>
+      <Dashboard />
+    </Workspace>
   );
 }
