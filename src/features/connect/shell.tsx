@@ -47,7 +47,7 @@ const navItems: { page: Page; label: string; icon: typeof Users; group: string }
   { page: "telephony", label: "Telephony settings", icon: Settings2, group: "Organization" },
 ];
 export function Workspace({ children, page }: { children: ReactNode; page?: Page }) {
-  const { user, changeRole, logout, leads } = useConnect();
+  const { user, changeRole, logout, leads, error } = useConnect();
   const navigate = useNavigate();
   const [collapsed, setCollapsed] = useState(false);
   const [mobile, setMobile] = useState(false);
@@ -99,7 +99,7 @@ export function Workspace({ children, page }: { children: ReactNode; page?: Page
               </strong>
               <small>{user.role === "super-admin" ? "All branches" : user.team + " team"}</small>
             </div>
-            <ChevronDown size={12} className="ml-auto" />
+
           </div>
         )}
         <div className="flex-1 overflow-y-auto pb-4">
@@ -171,11 +171,11 @@ export function Workspace({ children, page }: { children: ReactNode; page?: Page
             <div className="system-status">
               <div>
                 <span className="status-dot" />
-                All systems operational
+                {error ? "Workspace needs attention" : apiConfigured ? "Organization workspace" : "Sample workspace"}
               </div>
               <div className="mt-2 flex items-center gap-1 opacity-70">
                 <Globe2 size={10} />
-                {apiConfigured ? "Laravel connected" : "Demo workspace"}
+                {apiConfigured ? "API configured" : "Demo workspace"}
               </div>
             </div>
           )}
@@ -230,7 +230,7 @@ export function Workspace({ children, page }: { children: ReactNode; page?: Page
               <Search />
               <input
                 aria-label="Search workspace"
-                placeholder="Search anything…"
+                placeholder="Search leads…"
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
               />
@@ -302,8 +302,8 @@ export function Workspace({ children, page }: { children: ReactNode; page?: Page
               </Button>
             </div>
             <div className="notification-item">
-              <strong>Weekly report is ready</strong>
-              <p>Review call activity and conversion performance.</p>
+              <strong>Call activity</strong>
+              <p>Review your recorded calls and outcomes.</p>
               <Button variant="link" size="sm" asChild onClick={() => setNotifications(false)}>
                 <Link
                   to="/$page"

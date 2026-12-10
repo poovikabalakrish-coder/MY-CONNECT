@@ -45,29 +45,9 @@ export function LoginPage() {
           </div>
         </div>
         <div>
-          <div className="mb-6 flex items-center gap-2 text-sm">
-            <ShieldCheck size={20} />
-            Your organization. Connected.
-          </div>
-          <h1>
-            Every conversation.
-            <br />A new opportunity.
-          </h1>
-          <p>One workspace for your people, your customers, and everything that connects them.</p>
-          <div className="login-mini-stats">
-            <div>
-              <strong>6</strong>
-              <small>Connected branches</small>
-            </div>
-            <div>
-              <strong>208</strong>
-              <small>Team members</small>
-            </div>
-            <div>
-              <strong>2</strong>
-              <small>Central phone lines</small>
-            </div>
-          </div>
+          <h1>MY CONNECT</h1>
+          <p>Telecalling ERP & CRM</p>
+          <div className="login-context">Manage branch teams, assigned leads and customer follow-ups from one workspace.<br/><br/>College project demonstration · Calling is simulated.</div>
         </div>
         <small className="text-sidebar-foreground">© 2026 MY CONNECT. All rights reserved.</small>
       </section>

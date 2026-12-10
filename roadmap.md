@@ -6,3 +6,4 @@
 - [ ] Add centralized Laravel API adapter and separate demo data.
 - [ ] Verify role restrictions, two-number rule, calls and responsive screens.
 - [ ] Real Laravel connection: waiting for API base URL and backend availability.
+- [ ] Refine the existing MVP: readable typography, restrained layouts, natural wording and working controls; preserve all core features.
