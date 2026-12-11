@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
 import {
-  Building2,
+
   Users,
   ListFilter,
   Phone,
@@ -36,7 +36,8 @@ import {
 } from "recharts";
 import { Button } from "@/components/ui/button";
 import { useConnect } from "./store";
-import { Person, Status, Combo, downloadCsv, Loading } from "./common";
+import { Person, Status, Combo, Avatar, AnimatedMetric, downloadCsv, Loading } from "./common";
+import { getBranchImage, getEmployeeAvatar, getCallerAvatar } from "./media";
 import { summarizeCalls } from "./reporting";
 import { formatDuration } from "./model";
 import officePhoto from "@/assets/connect-office.jpg.asset.json";
@@ -85,7 +86,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
   return (
     <main className="content dashboard-content">
       <section className="dashboard-welcome">
-        <img src={officePhoto.url} alt="Modern glass office architecture" />
+        <img src={officePhoto.url} alt="Modern glass office architecture" onError={(e) => { e.currentTarget.src = "/images/branches/pune.jpg"; }} />
       <div className="page-heading">
         <div>
           <span className="welcome-label">{analytics ? "Business performance" : organization ? "Organization workspace" : `${user.branch} workspace`}</span>
@@ -136,7 +137,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                     <s.icon size={18} />
                   </div>
                 </div>
-                <div className="metric-value">{s.value.toLocaleString()}</div>
+                <div className="metric-value"><AnimatedMetric value={s.value} /></div>
                 <div className="metric-trend">{employee || s.label === "Successful conversions" ? "From your workspace records" : "Selected reporting period"}</div>
               </div>
             ))}
@@ -205,8 +206,8 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                         fontSize: 11,
                       }}
                     />
-                    <Area type="monotone" dataKey="outgoing" name="Outgoing" stroke="var(--success)" fill="var(--success-soft)" strokeWidth={2} fillOpacity={0.6} />
-                    <Area type="monotone" dataKey="incoming" name="Incoming" stroke="var(--primary)" fill="var(--warning-soft)" strokeWidth={2} fillOpacity={0.4} />
+                    <Area type="monotone" dataKey="outgoing" name="Outgoing" stroke="var(--success)" fill="var(--success-soft)" strokeWidth={2} fillOpacity={0.6} animationDuration={650} animationEasing="ease-out" />
+                    <Area type="monotone" dataKey="incoming" name="Incoming" stroke="var(--primary)" fill="var(--warning-soft)" strokeWidth={2} fillOpacity={0.4} animationDuration={650} animationEasing="ease-out" />
                   </AreaChart>
                 </ResponsiveContainer>
               </div>
@@ -252,7 +253,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                       outerRadius={86}
                       paddingAngle={3}
                       strokeWidth={0}
-                      startAngle={90}
+                      startAngle={90} animationDuration={650} animationEasing="ease-out"
                       endAngle={-270}
                     >
                       {donut.map((_, i) => (
@@ -310,7 +311,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                     {scopedLeads.slice(0, 5).map((l, i) => (
                       <tr key={l.id}>
                         <td>
-                          <Person name={l.name} subtitle={l.company} index={i} />
+                          <Person name={l.name} subtitle={l.company} index={i} avatar={getCallerAvatar(l)} />
                         </td>
                         <td>
                           {l.employee.split(" ")[0]} {l.employee.split(" ")[1]?.[0]}.
@@ -356,7 +357,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                       .slice(0, 4)
                       .map((l) => (
                         <div className="ranking-row" key={l.id}>
-                          <span className="avatar">{l.name[0]}</span>
+                          <Avatar name={l.name} src={getCallerAvatar(l)} />
                           <div className="ranking-person">
                             <strong>{l.name}</strong>
                             <small>
@@ -378,7 +379,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                   : [...scopedEmployees].sort((a, b) => b.conversions - a.conversions).slice(0, 4).map((e, i) => (
                       <div className="ranking-row" key={e.id}>
                         <span className="ranking-number">{i + 1}</span>
-                        <Person name={e.name} subtitle={e.branch} index={i} />
+                        <Person name={e.name} subtitle={e.branch} index={i} avatar={getEmployeeAvatar(e)} />
                         <div className="ranking-stats ml-auto">
                           <strong>
                             {e.conversions}{" "}
@@ -428,7 +429,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                           <tr key={b.id}>
                             <td>
                               <div className="branch-name">
-                                <Building2 size={17} />
+                                <span className="branch-thumb"><img src={getBranchImage(b)} alt={`${b.name} office`} /></span>
                                 <div>
                                   <strong>{b.name}</strong>
                                   <small>{b.city}</small>
@@ -480,7 +481,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                         dataKey="conversions"
                         fill="var(--success)"
                         radius={[4, 4, 0, 0]}
-                        barSize={27}
+                        barSize={27} animationDuration={650} animationEasing="ease-out"
                       />
                     </BarChart>
                   </ResponsiveContainer>
@@ -567,7 +568,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                     <Bar
                       dataKey="conversions"
                       fill="var(--success)"
-                      barSize={30}
+                      barSize={30} animationDuration={650} animationEasing="ease-out"
                       radius={[4, 4, 0, 0]}
                     />
                   </BarChart>

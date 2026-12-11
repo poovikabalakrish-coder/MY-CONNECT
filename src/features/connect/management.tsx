@@ -8,9 +8,9 @@ import {
   Phone,
   UserRoundPlus,
   Eye,
-  Building2,
+  MapPin,
+  Users,
   LoaderCircle,
-  X,
   RefreshCw,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -24,8 +24,18 @@ import {
 } from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { useConnect } from "./store";
-import { DataTable, Combo, Person, Status, downloadCsv, Loading, type Column } from "./common";
+import {
+  DataTable,
+  Combo,
+  Person,
+  Avatar,
+  Status,
+  downloadCsv,
+  Loading,
+  type Column,
+} from "./common";
 import { pageTitles, type Lead, type Branch, type Employee, type Team } from "./model";
+import { getBranchImage, getEmployeeAvatar, getCallerAvatar } from "./media";
 type Entity = "branches" | "employees" | "teams" | "leads";
 type Field = { key: string; label: string; type?: string; required?: boolean; options?: string[] };
 export function Management({
@@ -55,6 +65,7 @@ export function Management({
   const [editing, setEditing] = useState(false);
   const [busy, setBusy] = useState(false);
   const [detail, setDetail] = useState<Lead | null>(null);
+  const [branchDetail, setBranchDetail] = useState<Branch | null>(null);
   const [assignment, setAssignment] = useState<Lead | null>(null);
   const [assignee, setAssignee] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
@@ -219,7 +230,14 @@ export function Management({
     {
       key: "name",
       label: "Customer",
-      render: (l, i) => <Person name={l.name} subtitle={l.company || l.id} index={i} />,
+      render: (l, i) => (
+        <Person
+          name={l.name}
+          subtitle={l.company || l.id}
+          index={i}
+          avatar={getCallerAvatar(l)}
+        />
+      ),
       sort: (l) => l.name,
     },
     {
@@ -317,7 +335,9 @@ export function Management({
       label: "Branch",
       render: (b) => (
         <div className="branch-name">
-          <Building2 size={18} />
+          <span className="branch-thumb">
+            <img src={getBranchImage(b)} alt={`${b.name} office`} />
+          </span>
           <div>
             <strong>{b.name}</strong>
             <small>{b.city}</small>
@@ -340,15 +360,28 @@ export function Management({
       key: "actions",
       label: "Actions",
       render: (b) => (
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={`Edit ${b.name}`}
-          title="Edit branch"
-          onClick={() => edit(b)}
-        >
-          <Pencil />
-        </Button>
+        <div className="flex gap-1">
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7 text-muted-foreground"
+            aria-label={`View ${b.name}`}
+            title="View branch"
+            onClick={() => setBranchDetail(b)}
+          >
+            <Eye />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-7 text-muted-foreground"
+            aria-label={`Edit ${b.name}`}
+            title="Edit branch"
+            onClick={() => edit(b)}
+          >
+            <Pencil />
+          </Button>
+        </div>
       ),
     },
   ];
@@ -356,7 +389,14 @@ export function Management({
     {
       key: "name",
       label: "Employee",
-      render: (e, i) => <Person name={e.name} subtitle={e.email} index={i} />,
+      render: (e, i) => (
+        <Person
+          name={e.name}
+          subtitle={e.email}
+          index={i}
+          avatar={getEmployeeAvatar(e)}
+        />
+      ),
       sort: (e) => e.name,
     },
     { key: "branch", label: "Branch", render: (e) => e.branch },
@@ -425,6 +465,12 @@ export function Management({
         : entity === "teams"
           ? teams
           : leads;
+  const branchEmployees = branchDetail
+    ? employees.filter((e) => e.branch === branchDetail.name)
+    : [];
+  const branchTeams = branchDetail
+    ? teams.filter((t) => t.branch === branchDetail.name)
+    : [];
   return (
     <main className="content">
       <div className="page-heading">
@@ -476,13 +522,80 @@ export function Management({
       {loading ? (
         <Loading />
       ) : entity === "branches" ? (
-        <DataTable
-          rows={branches}
-          columns={branchColumns}
-          searchText={(b) => `${b.name} ${b.manager} ${b.city}`}
-          filterKey={(b) => b.status}
-          filterOptions={["Active", "Inactive"]}
-        />
+        <>
+          {branches.length > 0 && (
+            <section className="branch-cards-grid mb-6" aria-label="Branch locations">
+              {branches.map((b) => (
+                <article className="panel branch-card" key={b.id}>
+                  <button
+                    type="button"
+                    className="branch-card-media"
+                    aria-label={`Inspect ${b.name} branch`}
+                    onClick={() => setBranchDetail(b)}
+                  >
+                    <img src={getBranchImage(b)} alt={`${b.name} corporate office building`} />
+                    <div className="branch-card-badge">
+                      <Status status={b.status} />
+                    </div>
+                  </button>
+                  <div className="branch-card-body">
+                    <div className="branch-card-head">
+                      <div>
+                        <h3>{b.name}</h3>
+                        <p>
+                          <MapPin size={12} />
+                          {b.city}
+                        </p>
+                      </div>
+                      <span className="branch-rate">{b.conversion}% conv.</span>
+                    </div>
+                    <div className="branch-card-stats">
+                      <div>
+                        <small>Administrator</small>
+                        <strong>{b.manager}</strong>
+                      </div>
+                      <div>
+                        <small>Employees</small>
+                        <strong>{b.employees}</strong>
+                      </div>
+                      <div>
+                        <small>Leads</small>
+                        <strong>{b.leads.toLocaleString()}</strong>
+                      </div>
+                    </div>
+                    <div className="branch-card-footer">
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        className="text-xs"
+                        onClick={() => setBranchDetail(b)}
+                      >
+                        <Eye size={13} />
+                        Branch details
+                      </Button>
+                      <Button
+                        variant="ghost"
+                        size="sm"
+                        className="text-xs text-muted-foreground"
+                        onClick={() => edit(b)}
+                      >
+                        <Pencil size={13} />
+                        Edit
+                      </Button>
+                    </div>
+                  </div>
+                </article>
+              ))}
+            </section>
+          )}
+          <DataTable
+            rows={branches}
+            columns={branchColumns}
+            searchText={(b) => `${b.name} ${b.manager} ${b.city}`}
+            filterKey={(b) => b.status}
+            filterOptions={["Active", "Inactive"]}
+          />
+        </>
       ) : entity === "employees" ? (
         <DataTable
           rows={employees}
@@ -600,6 +713,101 @@ export function Management({
               </Button>
             </DialogFooter>
           </form>
+        </DialogContent>
+      </Dialog>
+      <Dialog
+        open={branchDetail !== null}
+        onOpenChange={(open) => {
+          if (!open) setBranchDetail(null);
+        }}
+      >
+        <DialogContent className="sm:max-w-lg">
+          {branchDetail && (
+            <>
+              <div className="branch-detail-hero">
+                <img
+                  src={getBranchImage(branchDetail)}
+                  alt={`${branchDetail.name} office building`}
+                />
+              </div>
+              <div className="flex items-start justify-between gap-3">
+                <div>
+                  <DialogTitle>{branchDetail.name} Branch</DialogTitle>
+                  <DialogDescription className="mt-1 flex items-center gap-1">
+                    <MapPin size={12} />
+                    {branchDetail.city} · {branchDetail.id}
+                  </DialogDescription>
+                </div>
+                <Status status={branchDetail.status} />
+              </div>
+              <div className="detail-grid">
+                <div>
+                  <small>Branch administrator</small>
+                  <strong>{branchDetail.manager}</strong>
+                </div>
+                <div>
+                  <small>Active employees</small>
+                  <strong>{branchDetail.employees}</strong>
+                </div>
+                <div>
+                  <small>Assigned leads</small>
+                  <strong>{branchDetail.leads.toLocaleString()}</strong>
+                </div>
+                <div>
+                  <small>Conversion rate</small>
+                  <div className="flex items-center gap-2">
+                    <strong className="text-success">{branchDetail.conversion}%</strong>
+                    <div className="progress-track">
+                      <div
+                        style={{
+                          width: `${Math.min(100, Math.max(0, branchDetail.conversion))}%`,
+                        }}
+                      />
+                    </div>
+                  </div>
+                </div>
+              </div>
+              {(branchTeams.length > 0 || branchEmployees.length > 0) && (
+                <div className="mt-2 rounded-md border bg-background p-3">
+                  <div className="mb-2 flex items-center gap-1.5 text-xs font-medium text-foreground">
+                    <Users size={13} className="text-primary" />
+                    Workspace roster ({branchTeams.length} teams · {branchEmployees.length} listed)
+                  </div>
+                  <div className="flex flex-wrap gap-2">
+                    {branchEmployees.map((emp, idx) => (
+                      <div
+                        key={emp.id}
+                        className="flex items-center gap-2 rounded-md border bg-card px-2.5 py-1.5 text-xs"
+                      >
+                        <Avatar
+                          name={emp.name}
+                          src={getEmployeeAvatar(emp)}
+                          index={idx}
+                          size="sm"
+                        />
+                        <span>{emp.name}</span>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+              <DialogFooter>
+                <Button variant="outline" onClick={() => setBranchDetail(null)}>
+                  Close
+                </Button>
+                <Button
+                  onClick={() => {
+                    const target = branchDetail;
+                    setBranchDetail(null);
+                    edit(target);
+                  }}
+                >
+                  <Pencil />
+                  Edit branch
+                </Button>
+              </DialogFooter>
+            </>
+          )}
         </DialogContent>
       </Dialog>
       <Dialog

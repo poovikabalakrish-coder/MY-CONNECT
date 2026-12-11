@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { ArrowDownUp, ChevronLeft, ChevronRight, Search, Inbox, LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -51,26 +51,105 @@ export function Status({ status }: { status: string }) {
         : "";
   return <span className={`status-badge ${kind}`}>{status}</span>;
 }
+export function Avatar({
+  name,
+  src,
+  index = 0,
+  size = "md",
+  active = false,
+  className = "",
+}: {
+  name: string;
+  src?: string | undefined;
+  index?: number;
+  size?: "sm" | "md" | "lg" | "xl";
+  active?: boolean;
+  className?: string;
+}) {
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    setFailed(false);
+  }, [src]);
+  const tone = ["", "green", "violet", "amber"][index % 4] ?? "";
+  const sizeClass = size === "md" ? "" : `avatar-${size}`;
+  const showImage = Boolean(src) && !failed;
+  return (
+    <span
+      className={`avatar ${tone} ${sizeClass} ${active ? "avatar-active" : ""} ${className}`.trim()}
+    >
+      {showImage ? (
+        <img src={src} alt={name} className="avatar-img" onError={() => setFailed(true)} />
+      ) : (
+        initials(name)
+      )}
+      {active && <span className="avatar-pulse-dot" aria-hidden="true" />}
+    </span>
+  );
+}
 export function Person({
   name,
   subtitle,
   index = 0,
+  avatar,
+  active = false,
 }: {
   name: string;
   subtitle?: string;
   index?: number;
+  avatar?: string | undefined;
+  active?: boolean;
 }) {
   return (
     <div className="person-cell">
-      <span className={`avatar ${["", "green", "violet", "amber"][index % 4] ?? ""}`}>
-        {initials(name)}
-      </span>
+      <Avatar name={name} src={avatar} index={index} active={active} />
       <div>
         <strong>{name}</strong>
         {subtitle && <small>{subtitle}</small>}
       </div>
     </div>
   );
+}
+export function AnimatedMetric({ value }: { value: string | number }) {
+  const text = String(value);
+  const [display, setDisplay] = useState(text);
+  useEffect(() => {
+    const reduced =
+      typeof window !== "undefined" &&
+      window.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+    if (reduced || typeof requestAnimationFrame === "undefined") {
+      setDisplay(text);
+      return;
+    }
+    const isDuration = /^\d{2}:\d{2}$/.test(text);
+    const numeric = isDuration
+      ? Number(text.slice(0, 2)) * 60 + Number(text.slice(3, 5))
+      : Number(text.replace(/,/g, ""));
+    if (!Number.isFinite(numeric) || !/^[\d,]+$/.test(text.replace(":", ""))) {
+      setDisplay(text);
+      return;
+    }
+    const durationMs = 520;
+    const start = performance.now();
+    let frame = 0;
+    const tick = (now: number) => {
+      const progress = Math.min(1, (now - start) / durationMs);
+      const eased = 1 - Math.pow(1 - progress, 3);
+      const current = Math.round(numeric * eased);
+      if (isDuration) {
+        const mins = Math.floor(current / 60)
+          .toString()
+          .padStart(2, "0");
+        const secs = (current % 60).toString().padStart(2, "0");
+        setDisplay(`${mins}:${secs}`);
+      } else {
+        setDisplay(current.toLocaleString());
+      }
+      if (progress < 1) frame = requestAnimationFrame(tick);
+    };
+    frame = requestAnimationFrame(tick);
+    return () => cancelAnimationFrame(frame);
+  }, [text]);
+  return <span>{display}</span>;
 }
 export function Empty({
   title = "No records found",

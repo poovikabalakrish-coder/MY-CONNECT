@@ -27,9 +27,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogTitle, DialogDescription } from "@/components/ui/dialog";
-import { Combo } from "./common";
+import { Combo, Avatar } from "./common";
 import { useConnect } from "./store";
-import { roleLabels, pageTitles, canAccess, initials, type Page, type Role } from "./model";
+import { roleLabels, pageTitles, canAccess, type Page, type Role } from "./model";
+import { getEmployeeAvatar } from "./media";
 import { LoginPage } from "./login";
 import { apiConfigured } from "@/services/api";
 import { toast } from "sonner";
@@ -180,7 +181,7 @@ export function Workspace({ children, page }: { children: ReactNode; page?: Page
             </div>
           )}
           <div className="sidebar-profile">
-            <span className="avatar">{initials(user.name)}</span>
+            <Avatar name={user.name} src={getEmployeeAvatar(user)} />
             {(!collapsed || mobile) && (
               <div className="flex-1">
                 <strong>{user.name}</strong>
@@ -266,7 +267,7 @@ export function Workspace({ children, page }: { children: ReactNode; page?: Page
                 />
               )}
             </div>
-            <span className="avatar">{initials(user.name)}</span>
+            <Avatar name={user.name} src={getEmployeeAvatar(user)} />
             <div className="profile-name"><strong>{user.name}</strong><small>{roleLabels[user.role]}</small></div>
           </div>
         </header>
