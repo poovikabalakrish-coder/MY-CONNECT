@@ -180,7 +180,7 @@ export function Calls({ search = "" }: { search?: string }) {
         </div>
       )}
       <div className="call-layout mb-6">
-        <section className="panel dialer">
+        <section className={`panel dialer ${active ? "is-active" : ""}`}>
           {active ? (
             <>
               <div className="dialer-icon">

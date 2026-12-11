@@ -35,3 +35,5 @@ use the editor.
 
 - Keep Laravel requests in `src/services/api.ts` and sample records in `src/features/connect/demo.ts`; demo mode activates only when `VITE_API_BASE_URL` is unset, so backend handoff needs no screen rewrites.
 - Enforce role access and branch/team/employee scoping through `src/features/connect/model.ts`, so UI filtering stays consistent with backend authorization rules.
+
+- Keep record-derived dashboard summaries in `src/features/connect/reporting.ts`; presentation must not invent totals or daily activity when existing records are available.

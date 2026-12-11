@@ -267,6 +267,7 @@ export function Workspace({ children, page }: { children: ReactNode; page?: Page
               )}
             </div>
             <span className="avatar">{initials(user.name)}</span>
+            <div className="profile-name"><strong>{user.name}</strong><small>{roleLabels[user.role]}</small></div>
           </div>
         </header>
         {page && !canAccess(user.role, page) ? (

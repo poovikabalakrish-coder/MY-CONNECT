@@ -21,6 +21,8 @@ import {
   Activity,
 } from "lucide-react";
 import {
+  AreaChart,
+  Area,
   BarChart,
   Bar,
   XAxis,
@@ -35,9 +37,11 @@ import {
 import { Button } from "@/components/ui/button";
 import { useConnect } from "./store";
 import { Person, Status, Combo, downloadCsv, Loading } from "./common";
-import { callTrends } from "./demo";
+import { summarizeCalls } from "./reporting";
+import { formatDuration } from "./model";
+import officePhoto from "@/assets/connect-office.jpg.asset.json";
 import { apiConfigured } from "@/services/api";
-const chartColors = ["var(--primary)", "var(--chart-incoming)", "var(--success)", "var(--warning)"];
+const chartColors = ["var(--success)", "var(--primary)", "var(--chart-incoming)", "var(--warning)"];
 export function Dashboard({ analytics = false }: { analytics?: boolean }) {
   const { user, branches, employees, leads, calls, loading, error, refresh } = useConnect();
   const [period, setPeriod] = useState("week");
@@ -49,124 +53,53 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
   const scopedCalls = branch === "all" ? calls : calls.filter((c) => c.branch === branch);
   const scopedEmployees =
     branch === "all" ? employees : employees.filter((e) => e.branch === branch);
-  const useSummary = !apiConfigured && organization && branch === "all";
-  const totalLeads = useSummary ? 5414 : scopedLeads.length;
-  const totalCalls = useSummary
-    ? period === "week"
-      ? 7682
-      : period === "month"
-        ? 28456
-        : 1256
-    : scopedCalls.length;
+  const report = summarizeCalls(scopedCalls, period);
+  const totalLeads = scopedLeads.length;
+  const totalCalls = report.total;
   const stats = employee
     ? [
-        { label: "Assigned leads", value: scopedLeads.length, icon: ListFilter, color: "" },
-        {
-          label: "Calls made",
-          value: scopedCalls.filter((c) => c.type === "Outgoing").length,
-          icon: Phone,
-          color: "green",
-        },
-        {
-          label: "Conversions",
-          value: scopedLeads.filter((l) => l.status === "Converted").length,
-          icon: Target,
-          color: "violet",
-        },
-        {
-          label: "Pending follow-ups",
-          value: scopedLeads.filter((l) => l.status === "Follow-up").length,
-          icon: CalendarDays,
-          color: "amber",
-        },
+        { label: "Assigned leads", value: scopedLeads.length.toLocaleString(), icon: ListFilter, color: "" },
+        { label: "Calls made", value: scopedCalls.filter((c) => c.type === "Outgoing").length.toLocaleString(), icon: Phone, color: "green" },
+        { label: "Conversions", value: scopedLeads.filter((l) => l.status === "Converted").length.toLocaleString(), icon: Target, color: "amber" },
+        { label: "Pending follow-ups", value: scopedLeads.filter((l) => l.status === "Follow-up").length.toLocaleString(), icon: CalendarDays, color: "" },
       ]
     : [
-        {
-          label: organization ? "Total branches" : "Team members",
-          value: organization ? (branch === "all" ? branches.length : 1) : scopedEmployees.length,
-          icon: organization ? Building2 : Users,
-          color: "",
-        },
-        {
-          label: organization ? "Total employees" : "Total calls",
-          value: organization ? (useSummary ? 208 : scopedEmployees.length) : totalCalls,
-          icon: organization ? Users : Phone,
-          color: "green",
-        },
-        { label: "Total leads", value: totalLeads, icon: ListFilter, color: "violet" },
-        {
-          label: organization ? "Total calls" : "Conversions",
-          value: organization
-            ? totalCalls
-            : scopedLeads.filter((l) => l.status === "Converted").length,
-          icon: organization ? Phone : Target,
-          color: "amber",
-        },
+        { label: "Total calls", value: totalCalls.toLocaleString(), icon: Phone, color: "green" },
+        { label: "Connected calls", value: report.answered.toLocaleString(), icon: PhoneIncoming, color: "amber" },
+        { label: "Successful conversions", value: scopedLeads.filter((l) => l.status === "Converted").length.toLocaleString(), icon: Target, color: "" },
+        { label: "Avg. call duration", value: formatDuration(report.averageDuration), icon: Clock3, color: "green" },
       ];
-  const donut = useSummary
-    ? [
-        { name: "New leads", value: 2346 },
-        { name: "In progress", value: 1584 },
-        { name: "Converted", value: 986 },
-        { name: "Follow-up", value: 498 },
-      ]
-    : [
-        { name: "New leads", value: scopedLeads.filter((l) => l.status === "New").length },
-        {
-          name: "In progress",
-          value: scopedLeads.filter((l) => ["Interested", "Not interested"].includes(l.status))
-            .length,
-        },
-        { name: "Converted", value: scopedLeads.filter((l) => l.status === "Converted").length },
-        { name: "Follow-up", value: scopedLeads.filter((l) => l.status === "Follow-up").length },
-      ];
-  const trendData = callTrends.map((r, i) => ({
-    ...r,
-    outgoing: useSummary
-      ? Number(r.outgoing) * (period === "month" ? 4 : period === "today" ? 0.16 : 1)
-      : scopedCalls.filter((c) => c.type === "Outgoing").length * (i + 2),
-    incoming: useSummary
-      ? Number(r.incoming) * (period === "month" ? 4 : period === "today" ? 0.16 : 1)
-      : scopedCalls.filter((c) => c.type === "Incoming").length * (i + 1),
-  }));
+  const donut = [
+    { name: "New leads", value: scopedLeads.filter((l) => l.status === "New").length },
+    { name: "In progress", value: scopedLeads.filter((l) => ["Interested", "Not interested"].includes(l.status)).length },
+    { name: "Converted", value: scopedLeads.filter((l) => l.status === "Converted").length },
+    { name: "Follow-up", value: scopedLeads.filter((l) => l.status === "Follow-up").length },
+  ];
+  const trendData = report.trends;
+  const upcoming = scopedLeads.filter((l) => l.status === "Follow-up" || l.followUp).sort((a, b) => a.followUp.localeCompare(b.followUp)).slice(0, 3);
   const exportReport = () =>
     downloadCsv(
       "my-connect-report.csv",
       scopedCalls.map((c) => ({ ...c })),
     );
   return (
-    <main className="content">
+    <main className="content dashboard-content">
+      <section className="dashboard-welcome">
+        <img src={officePhoto.url} alt="Modern glass office architecture" />
       <div className="page-heading">
         <div>
-          <h1>
-            {analytics
-              ? "Reports & analytics"
-              : organization
-                ? "Organization overview"
-                : employee
-                  ? `Welcome back, ${user.name.split(" ")[0]}`
-                  : user.role === "branch-admin"
-                    ? `${user.branch} overview`
-                    : "Team overview"}
-          </h1>
-          <p>
-            {analytics
-              ? "A closer look at every conversation and conversion."
-              : organization
-                ? "Here's what's happening across your organization today."
-                : employee
-                  ? "Your conversations, customers, and next opportunities."
-                  : "Your people, leads, and performance at a glance."}
-          </p>
+          <span className="welcome-label">{analytics ? "Business performance" : organization ? "Organization workspace" : `${user.branch} workspace`}</span>
+          <h1>{analytics ? "Reports & analytics" : `Welcome back, ${user.name.split(" ")[0]}.`}</h1>
+          <p>{analytics ? "Call activity and customer outcomes across your workspace." : "Here’s what’s happening with your business today."}</p>
         </div>
         <div className="heading-actions">
           <Combo
             value={period}
             onChange={setPeriod}
             options={[
-              { value: "today", label: "Today · Dec 5, 2026" },
-              { value: "week", label: "Nov 29 – Dec 5, 2026" },
-              { value: "month", label: "December 2026" },
+              { value: "today", label: "Today" },
+              { value: "week", label: "This week" },
+              { value: "month", label: "This month" },
             ]}
             label="Report period"
             className="date-control w-48"
@@ -177,6 +110,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
           </Button>
         </div>
       </div>
+      </section>
       {error && (
         <div
           role="alert"
@@ -194,7 +128,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
       ) : (
         <>
           <div className="metrics-grid">
-            {stats.map((s, i) => (
+            {stats.map((s) => (
               <div className="metric-card" key={s.label}>
                 <div className="metric-top">
                   <p>{s.label}</p>
@@ -203,13 +137,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                   </div>
                 </div>
                 <div className="metric-value">{s.value.toLocaleString()}</div>
-                <div className="metric-trend">
-                  <strong>
-                    <ArrowUpRight size={12} />
-                    {["12.5", "8.2", "16.4", "10.8"][i]}%
-                  </strong>
-                  <span>vs. previous {period === "month" ? "month" : "week"}</span>
-                </div>
+                <div className="metric-trend">{employee || s.label === "Successful conversions" ? "From your workspace records" : "Selected reporting period"}</div>
               </div>
             ))}
           </div>
@@ -239,7 +167,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                 </div>
                 <div className="chart-legend">
                   <span>
-                    <i className="legend-dot" />
+                    <i className="legend-dot outgoing" />
                     Outgoing
                   </span>
                   <span>
@@ -250,9 +178,8 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
               </div>
               <div className="chart-wrap">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart
+                  <AreaChart
                     data={trendData}
-                    barSize={27}
                     margin={{ top: 10, right: 10, left: -5, bottom: 0 }}
                   >
                     <CartesianGrid stroke="var(--border)" strokeDasharray="3 4" vertical={false} />
@@ -278,39 +205,29 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                         fontSize: 11,
                       }}
                     />
-                    <Bar dataKey="outgoing" name="Outgoing" stackId="a" fill="var(--primary)" />
-                    <Bar
-                      dataKey="incoming"
-                      name="Incoming"
-                      stackId="a"
-                      fill="var(--chart-incoming)"
-                      radius={[4, 4, 0, 0]}
-                    />
-                  </BarChart>
+                    <Area type="monotone" dataKey="outgoing" name="Outgoing" stroke="var(--success)" fill="var(--success-soft)" strokeWidth={2} fillOpacity={0.6} />
+                    <Area type="monotone" dataKey="incoming" name="Incoming" stroke="var(--primary)" fill="var(--warning-soft)" strokeWidth={2} fillOpacity={0.4} />
+                  </AreaChart>
                 </ResponsiveContainer>
               </div>
               <div className="chart-footer">
                 <div>
                   <small>Answered calls</small>
                   <strong>
-                    {useSummary
-                      ? "6,428"
-                      : scopedCalls.filter((c) => c.status === "Answered").length}
+                    {report.answered}
                   </strong>
-                  <span>83.7%</span>
+                  <span>{report.answeredRate}%</span>
                 </div>
                 <div>
                   <small>Missed calls</small>
                   <strong>
-                    {useSummary ? "1,254" : scopedCalls.filter((c) => c.status === "Missed").length}
+                    {report.missed}
                   </strong>
                 </div>
                 <div>
                   <small>Avg. call duration</small>
                   <strong>
-                    {useSummary
-                      ? "4m 32s"
-                      : `${Math.round(scopedCalls.reduce((sum, c) => sum + c.duration, 0) / Math.max(1, scopedCalls.length) / 60)}m`}
+                    {formatDuration(report.averageDuration)}
                   </strong>
                 </div>
               </div>
@@ -424,7 +341,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
               <div className="panel-header">
                 <div>
                   <h2>{employee ? "Your next follow-ups" : "Top performers"}</h2>
-                  <p>{employee ? "Keep the conversation going" : "Leading the way this week"}</p>
+                  <p>{employee ? "Scheduled customer follow-ups" : `${scopedEmployees.length} employees in your workspace`}</p>
                 </div>
                 {!employee && (
                   <Link to="/$page" params={{ page: "employees" }}>
@@ -458,7 +375,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                           </Button>
                         </div>
                       ))
-                  : scopedEmployees.slice(0, 4).map((e, i) => (
+                  : [...scopedEmployees].sort((a, b) => b.conversions - a.conversions).slice(0, 4).map((e, i) => (
                       <div className="ranking-row" key={e.id}>
                         <span className="ranking-number">{i + 1}</span>
                         <Person name={e.name} subtitle={e.branch} index={i} />
@@ -472,12 +389,6 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                       </div>
                     ))}
               </div>
-              {!employee && (
-                <div className="mx-5 mb-4 mt-2 flex items-center gap-2 rounded-md bg-success-soft p-3 text-[10px] text-success">
-                  <TrendingUp size={14} />
-                  Team conversion rate is up 8.2% this week
-                </div>
-              )}
             </section>
           </div>
           <div className="dashboard-grid">
@@ -486,7 +397,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                 <div className="panel-header">
                   <div>
                     <h2>Branch performance</h2>
-                    <p>Results across your organization</p>
+                    <p>{branches.length} branches · Results across your organization</p>
                   </div>
                   <Combo
                     value={branch}
@@ -530,7 +441,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                               <div className="flex items-center gap-2">
                                 <span>{b.conversion}%</span>
                                 <div className="progress-track">
-                                  <div style={{ width: `${b.conversion * 2.5}%` }} />
+                                  <div style={{ width: `${Math.min(100, Math.max(0, b.conversion))}%` }} />
                                 </div>
                               </div>
                             </td>
@@ -551,7 +462,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                 </div>
                 <div className="chart-wrap mt-6">
                   <ResponsiveContainer width="100%" height="100%">
-                    <BarChart data={callTrends}>
+                    <BarChart data={trendData}>
                       <CartesianGrid stroke="var(--border)" vertical={false} />
                       <XAxis
                         dataKey="day"
@@ -576,10 +487,10 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                 </div>
               </section>
             )}
-            <section className="panel">
+            <section className="panel live-activity">
               <div className="panel-header">
                 <div>
-                  <h2>Recent activity</h2>
+                  <h2>Calling workspace</h2>
                   <p>What's new in your workspace</p>
                 </div>
                 <Activity size={15} className="text-muted-foreground" />
@@ -601,7 +512,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                         <strong>{c.name}</strong>
                       </p>
                       <small>
-                        {i * 14 + 3} minutes ago · {c.branch}
+                        {new Date(c.date).toLocaleString("en-IN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" })} · {c.branch}
                       </small>
                     </div>
                   </div>
@@ -617,12 +528,26 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
                       </strong>{" "}
                       successfully converted
                     </p>
-                    <small>This week · Customer relations</small>
+                    <small>Customer relations</small>
                   </div>
                 </div>
               </div>
             </section>
           </div>
+          <section className="panel overview-followups">
+            <div className="panel-header">
+              <div><h2>Upcoming follow-ups</h2><p>Scheduled customer conversations</p></div>
+              <Link to="/$page" params={{ page: "follow-ups" }}>View all <ChevronRight size={12} /></Link>
+            </div>
+            <div className="ranking-list">
+              {upcoming.map((lead) => <div className="ranking-row" key={lead.id}>
+                <span className="followup-dot"><CalendarDays size={17} /></span>
+                <div className="ranking-person"><strong>{lead.name}</strong><small>{lead.followUp ? new Date(lead.followUp).toLocaleString("en-IN", { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }) : "Not scheduled"}</small></div>
+                <Button variant="ghost" size="icon" asChild title={`Call ${lead.name}`}><Link to="/$page" params={{ page: "calls" }} search={{ q: lead.name }}><Phone size={15} /></Link></Button>
+              </div>)}
+              {!upcoming.length && <p className="text-sm text-muted-foreground">No follow-ups scheduled.</p>}
+            </div>
+          </section>
           {analytics && (
             <section className="panel mb-6">
               <div className="panel-header">
@@ -634,7 +559,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
               </div>
               <div className="chart-wrap mt-5">
                 <ResponsiveContainer width="100%" height="100%">
-                  <BarChart data={callTrends}>
+                  <BarChart data={trendData}>
                     <CartesianGrid stroke="var(--border)" vertical={false} />
                     <XAxis dataKey="day" />
                     <YAxis />
@@ -656,7 +581,7 @@ export function Dashboard({ analytics = false }: { analytics?: boolean }) {
         <span>© 2026 MY CONNECT. All rights reserved.</span>
         <span>
           <span className="status-dot" />
-          Last updated just now · {apiConfigured ? "Live workspace" : "Demo data"}
+          {apiConfigured ? "Organization records" : "Sample workspace · Simulated calling"}
         </span>
       </footer>
     </main>
