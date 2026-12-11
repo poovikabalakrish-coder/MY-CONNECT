@@ -6,13 +6,9 @@ import {
   PhoneIncoming,
   Delete,
   LoaderCircle,
-  CalendarDays,
   Clock3,
   CheckCircle2,
-  ShieldCheck,
   Lock,
-  Settings2,
-  Play,
   Download,
   AudioLines,
   PhoneCall,
@@ -31,7 +27,7 @@ import { Switch } from "@/components/ui/switch";
 import { toast } from "sonner";
 import { useConnect } from "./store";
 import { apiConfigured, request } from "@/services/api";
-import { DataTable, Person, Status, Combo, Empty, downloadCsv } from "./common";
+import { DataTable, Person, Avatar, Status, Combo, Empty, downloadCsv } from "./common";
 import {
   centralNumbers,
   formatDuration,
@@ -41,9 +37,11 @@ import {
   type Call,
   type Role,
 } from "./model";
+import { getEmployeeAvatar, getCallerAvatar } from "./media";
 const outcomes = ["Interested", "Not Interested", "Follow-up Required", "Converted"];
+const waveformBars = [0.45, 0.85, 0.6, 1, 0.72, 0.92, 0.55, 0.8, 0.48];
 export function Calls({ search = "" }: { search?: string }) {
-  const { leads, calls, startCall, endCall, disposition } = useConnect();
+  const { user, leads, calls, startCall, endCall, disposition } = useConnect();
   const initial = leads.find((l) => l.name === search) ?? leads[0];
   const [lead, setLead] = useState(search ? (initial?.id ?? "manual") : "manual");
   const [phone, setPhone] = useState(search && initial ? initial.phone : "");
@@ -124,6 +122,7 @@ export function Calls({ search = "" }: { search?: string }) {
       setBusy(false);
     }
   };
+  const incomingLead = leads[1];
   return (
     <main className="content">
       <div className="page-heading">
@@ -147,13 +146,19 @@ export function Calls({ search = "" }: { search?: string }) {
       {incoming && !active && (
         <div className="incoming-banner">
           <div className="flex items-center gap-3">
-            <span className="activity-symbol green">
+            <Avatar
+              name={incomingLead?.name ?? "Customer"}
+              src={incomingLead ? getCallerAvatar(incomingLead) : undefined}
+              size="lg"
+              active
+            />
+            <span className="activity-symbol green pulse-soft">
               <PhoneIncoming size={15} />
             </span>
             <div>
-              <strong>Incoming call · {leads[1]?.name ?? "Customer"}</strong>
+              <strong>Incoming call · {incomingLead?.name ?? "Customer"}</strong>
               <small>
-                {leads[1]?.phone} · via {centralNumbers[0].number}
+                {incomingLead?.phone} · via {centralNumbers[0].number}
               </small>
             </div>
           </div>
@@ -170,7 +175,7 @@ export function Calls({ search = "" }: { search?: string }) {
             <Button
               onClick={() => {
                 setIncoming(false);
-                if (leads[1]) void begin("Incoming", leads[1].phone);
+                if (incomingLead) void begin("Incoming", incomingLead.phone);
               }}
             >
               <Phone />
@@ -183,8 +188,38 @@ export function Calls({ search = "" }: { search?: string }) {
         <section className={`panel dialer ${active ? "is-active" : ""}`}>
           {active ? (
             <>
-              <div className="dialer-icon">
-                <PhoneCall size={30} />
+              <div className="call-participants">
+                {user && (
+                  <div className="call-participant">
+                    <Avatar
+                      name={user.name}
+                      src={getEmployeeAvatar(user)}
+                      size="lg"
+                      active={status === "Connected"}
+                    />
+                    <small>{user.name}</small>
+                  </div>
+                )}
+                <div className={`call-waveform ${status === "Connected" ? "is-live" : ""}`} aria-hidden="true">
+                  {waveformBars.map((scale, idx) => (
+                    <span
+                      key={idx}
+                      style={{
+                        animationDelay: `${idx * 90}ms`,
+                        height: `${Math.round(scale * 26)}px`,
+                      }}
+                    />
+                  ))}
+                </div>
+                <div className="call-participant">
+                  <Avatar
+                    name={active.name}
+                    src={getCallerAvatar({ name: active.name })}
+                    size="xl"
+                    active
+                  />
+                  <small>{active.name}</small>
+                </div>
               </div>
               <h2>{active.name}</h2>
               <p>{active.phone}</p>
@@ -202,9 +237,27 @@ export function Calls({ search = "" }: { search?: string }) {
             </>
           ) : (
             <>
-              <div className="dialer-icon">
-                <Phone size={30} />
-              </div>
+              {user && (
+                <div className="dialer-agent-pill">
+                  <Avatar name={user.name} src={getEmployeeAvatar(user)} size="sm" />
+                  <span>
+                    Agent: <strong>{user.name}</strong> · {user.branch}
+                  </span>
+                </div>
+              )}
+              {selected && lead !== "manual" ? (
+                <div className="mx-auto mb-5 flex justify-center">
+                  <Avatar
+                    name={selected.name}
+                    src={getCallerAvatar(selected)}
+                    size="xl"
+                  />
+                </div>
+              ) : (
+                <div className="dialer-icon">
+                  <PhoneCall size={30} />
+                </div>
+              )}
               <h2>Start a conversation</h2>
               <p>Choose an assigned lead or dial a number.</p>
               <div className="mx-auto mt-6 max-w-[410px] text-left">
@@ -264,9 +317,9 @@ export function Calls({ search = "" }: { search?: string }) {
             </div>
           </div>
           <div className="ranking-list">
-            {leads.slice(0, 6).map((l) => (
+            {leads.slice(0, 6).map((l, idx) => (
               <div className="ranking-row" key={l.id}>
-                <Person name={l.name} subtitle={l.phone} />
+                <Person name={l.name} subtitle={l.phone} index={idx} avatar={getCallerAvatar(l)} />
                 <Button
                   className="ml-auto"
                   variant="ghost"
@@ -295,7 +348,9 @@ export function Calls({ search = "" }: { search?: string }) {
           {
             key: "name",
             label: "Customer",
-            render: (c, i) => <Person name={c.name} subtitle={c.phone} index={i} />,
+            render: (c, i) => (
+              <Person name={c.name} subtitle={c.phone} index={i} avatar={getCallerAvatar(c)} />
+            ),
             sort: (c) => c.name,
           },
           { key: "type", label: "Type", render: (c) => c.type },
@@ -306,7 +361,21 @@ export function Calls({ search = "" }: { search?: string }) {
             render: (c) => formatDuration(c.duration),
             sort: (c) => c.duration,
           },
-          { key: "employee", label: "Employee", render: (c) => c.employee },
+          {
+            key: "employee",
+            label: "Employee",
+            render: (c, i) => (
+              <div className="flex items-center gap-2">
+                <Avatar
+                  name={c.employee}
+                  src={getEmployeeAvatar({ id: c.employeeId, name: c.employee })}
+                  index={i}
+                  size="sm"
+                />
+                <span>{c.employee}</span>
+              </div>
+            ),
+          },
           { key: "outcome", label: "Outcome", render: (c) => c.outcome || "—" },
           {
             key: "date",
@@ -409,7 +478,7 @@ export function FollowUps() {
       </div>
       <section className="panel followup-list">
         {due.length ? (
-          due.map((l) => (
+          due.map((l, idx) => (
             <div className="followup-row" key={l.id}>
               <div className="followup-date">
                 <strong>{l.followUp ? new Date(l.followUp).getDate() : "—"}</strong>
@@ -419,6 +488,7 @@ export function FollowUps() {
                     : "DATE"}
                 </small>
               </div>
+              <Avatar name={l.name} src={getCallerAvatar(l)} index={idx} />
               <div className="followup-person">
                 <strong>{l.name}</strong>
                 <p>{l.notes}</p>
@@ -599,9 +669,25 @@ export function Recordings() {
           {
             key: "name",
             label: "Customer",
-            render: (c, i) => <Person name={c.name} subtitle={c.phone} index={i} />,
+            render: (c, i) => (
+              <Person name={c.name} subtitle={c.phone} index={i} avatar={getCallerAvatar(c)} />
+            ),
           },
-          { key: "employee", label: "Employee", render: (c) => c.employee },
+          {
+            key: "employee",
+            label: "Employee",
+            render: (c, i) => (
+              <div className="flex items-center gap-2">
+                <Avatar
+                  name={c.employee}
+                  src={getEmployeeAvatar({ id: c.employeeId, name: c.employee })}
+                  index={i}
+                  size="sm"
+                />
+                <span>{c.employee}</span>
+              </div>
+            ),
+          },
           { key: "branch", label: "Branch", render: (c) => c.branch },
           { key: "duration", label: "Duration", render: (c) => formatDuration(c.duration) },
           {
